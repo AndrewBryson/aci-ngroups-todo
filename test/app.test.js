@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createApp } from '../app.js';
+import { createLifecycle, gracefulShutdown, shutdownSettings } from '../lifecycle.js';
 
 async function fixture(t, overrides = {}) {
   const rows = new Map();
@@ -58,4 +59,46 @@ test('SQL outages are explicit and do not leak internal error details', async t 
   const response = await request('/api/todos');
   assert.equal(response.status, 503);
   assert.doesNotMatch(await response.text(), /private database details/);
+});
+
+test('graceful shutdown fails health, serves during drain, finishes in-flight work, then exits', async () => {
+  let release;
+  let closed = false;
+  const slow = new Promise(resolve => { release = resolve; });
+  const store = { health: async () => {}, list: async () => { await slow; return []; }, close: async () => { closed = true; } };
+  const lifecycle = createLifecycle();
+  const server = createApp(store, { username: 'test', password: 'pass', lifecycle }).listen(0);
+  await new Promise(resolve => server.once('listening', resolve));
+  const url = `http://127.0.0.1:${server.address().port}`;
+  const headers = { Authorization: `Basic ${Buffer.from('test:pass').toString('base64')}` };
+  const inFlight = fetch(`${url}/api/todos`, { headers });
+  await new Promise(resolve => setTimeout(resolve, 50));
+
+  let drained;
+  const draining = new Promise(resolve => { drained = resolve; });
+  const exits = [];
+  const done = gracefulShutdown({
+    server, store, lifecycle, drainMs: 0, timeoutMs: 5000, log: () => {},
+    exit: code => exits.push(code), sleep: () => draining
+  });
+  assert.equal(gracefulShutdown({ server, store, lifecycle }), done, 'repeated signals are ignored');
+
+  const health = await fetch(`${url}/healthz`);
+  assert.equal(health.status, 503);
+  assert.equal(health.headers.get('connection'), 'close');
+  assert.equal((await fetch(`${url}/index.html`, { headers })).status, 200, 'new requests still served while draining');
+
+  drained();
+  await new Promise(resolve => setTimeout(resolve, 50));
+  assert.deepEqual(exits, [], 'waits for in-flight requests');
+  release();
+  assert.equal((await inFlight).status, 200);
+  await done;
+  assert.equal(closed, true);
+  assert.deepEqual(exits, [0]);
+});
+
+test('shutdown settings are validated', () => {
+  assert.deepEqual(shutdownSettings({}), { drainMs: 15000, timeoutMs: 30000 });
+  assert.throws(() => shutdownSettings({ SHUTDOWN_DRAIN_SECONDS: '-1' }), /SHUTDOWN_DRAIN_SECONDS/);
 });

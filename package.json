@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test test/*.test.js",
-    "check": "node --check server.js && node --check app.js && node --check db.js && node --check init-db.js"
+    "check": "node --check server.js && node --check app.js && node --check db.js && node --check init-db.js && node --check lifecycle.js"
   },
   "dependencies": {
     "express": "^5.1.0",

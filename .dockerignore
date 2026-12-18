@@ -8,3 +8,4 @@ scripts
 infra
 *.md
 __pycache__
+autoscaler

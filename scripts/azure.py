@@ -1,8 +1,12 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import time
+
+# On Windows the CLI is az.cmd, which subprocess cannot launch by bare name.
+AZ_CLI = shutil.which("az") or "az"
 
 ROOT = Path(__file__).resolve().parents[1]
 SECRETS = ROOT / ".secrets"
@@ -26,6 +30,8 @@ LOCATION = TARGET.get("region", "")
 BASE = f"/subscriptions/{SUBSCRIPTION}/resourceGroups/{RESOURCE_GROUP}"
 NGROUP = BASE + "/providers/Microsoft.ContainerInstance/nGroups/todo-web"
 API = "2024-11-01-preview"
+AUTOSCALER = "aci-ngroup-autoscaler"
+AUTOSCALER_API = "2023-05-01"
 
 
 def require_target():
@@ -43,14 +49,16 @@ def validate_deployment_target(deployment):
         raise ValueError("Saved deployment does not match .secrets/target.json; refusing to target Azure")
 
 
-def az(*args, capture=True, timeout=1800):
+def az(*args, capture=True, timeout=1800, raw=False):
     require_target()
-    command = ["az", *map(str, args), "--subscription", SUBSCRIPTION]
+    command = [AZ_CLI, *map(str, args), "--subscription", SUBSCRIPTION]
     result = subprocess.run(command, capture_output=capture, text=True, timeout=timeout)
     if result.returncode:
         raise RuntimeError(f"Azure CLI {args[:3]} failed: {result.stderr if capture else 'see command output'}")
     if not capture:
         return None
+    if raw:
+        return result.stdout
     return json.loads(result.stdout) if result.stdout.strip() else None
 
 
@@ -133,8 +141,21 @@ def scale(count):
     return wait_members(count)
 
 
+def autoscaler_running():
+    """Return True when the autoscaler orchestrator ACI exists and is running."""
+    groups = rest("get", BASE + "/providers/Microsoft.ContainerInstance/containerGroups", AUTOSCALER_API)
+    if not any(g["name"] == AUTOSCALER for g in groups.get("value", [])):
+        return False
+    group = rest("get", f"{BASE}/providers/Microsoft.ContainerInstance/containerGroups/{AUTOSCALER}", AUTOSCALER_API)
+    return group["properties"].get("instanceView", {}).get("state") == "Running"
+
+
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser(description="Manually scale this demo's ACI NGroup.")
     parser.add_argument("count", type=int, choices=range(1, 6))
-    scale(parser.parse_args().count)
+    target = parser.parse_args().count
+    if autoscaler_running():
+        print(f"Warning: {AUTOSCALER} is running and will re-evaluate this manual change after its cooldown. "
+              f"Stop it first to pin the count: az container stop -g {RESOURCE_GROUP} -n {AUTOSCALER}", flush=True)
+    scale(target)

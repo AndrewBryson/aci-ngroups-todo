@@ -1,0 +1,15 @@
+{
+  "description": "Autoscale exercise: low warm-up, sustained peak, then low traffic. Offered load = users x iterationsPerUserPerSecond iterations per second (total across all generators). Sized from a calibration run: ~4 app millicores per iteration/s, so the peak needs ~2.4 vCPU of web capacity and the low stage ~0.2 vCPU.",
+  "iterationsPerUserPerSecond": 1,
+  "newConnectionPerIteration": true,
+  "scenarios": {
+    "pageLoad": 50,
+    "listTodos": 2,
+    "crud": 1
+  },
+  "stages": [
+    { "name": "warm-up", "durationSeconds": 180, "users": 50, "spawnRate": 10 },
+    { "name": "peak", "durationSeconds": 1800, "users": 630, "spawnRate": 20 },
+    { "name": "low", "durationSeconds": 1800, "users": 50, "spawnRate": 20 }
+  ]
+}

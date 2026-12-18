@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const equal = (a, b) => a.length === b.length && timingSafeEqual(a, b);
 
-export function createApp(store, { username, password, instance = hostname() }) {
+export function createApp(store, { username, password, instance = hostname(), lifecycle = { draining: false } }) {
   if (!username || !password) throw new Error('Demo authentication must be configured');
   const expected = Buffer.from(`Basic ${Buffer.from(`${username}:${password}`).toString('base64')}`);
   const app = express();
@@ -19,9 +19,12 @@ export function createApp(store, { username, password, instance = hostname() }) 
       'Content-Security-Policy': "default-src 'self'; style-src 'self'; frame-ancestors 'none'",
       'Strict-Transport-Security': 'max-age=86400'
     });
+    // While draining, ask keep-alive clients to reconnect so the load balancer moves them.
+    if (lifecycle.draining) res.set('Connection', 'close');
     next();
   });
   app.get('/healthz', async (req, res) => {
+    if (lifecycle.draining) return res.status(503).json({ status: 'draining', instance });
     try {
       await store.health();
       res.json({ status: 'ok', database: 'ok', instance });
