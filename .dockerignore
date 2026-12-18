@@ -1,0 +1,10 @@
+node_modules
+.git
+.copilot-azure
+.secrets
+results
+test
+scripts
+infra
+*.md
+__pycache__

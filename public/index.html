@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ACI NGroups Todo Lab</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <p class="eyebrow">AZURE CONTAINER INSTANCES + AZURE SQL</p>
+    <h1>NGroups Todo Lab</h1>
+    <p>A shared task list served by independently running containers.</p>
+    <div id="status" role="status">Connecting...</div>
+    <form id="create">
+      <label for="title">New task</label>
+      <div class="row"><input id="title" maxlength="200" required placeholder="Try a shared database task"><button>Add task</button></div>
+    </form>
+    <p id="error" role="alert"></p>
+    <ul id="todos"></ul>
+    <button id="refresh" class="secondary">Refresh tasks</button>
+    <footer>Demo only. Manual NGroups scaling; no demand-based autoscaler is configured.</footer>
+  </main>
+</body>
+</html>

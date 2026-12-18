@@ -1,0 +1,16 @@
+{
+  "name": "aci-ngroups-todo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {"node": ">=22"},
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js",
+    "check": "node --check server.js && node --check app.js && node --check db.js && node --check init-db.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "mssql": "^12.8.9"
+  }
+}

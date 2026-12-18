@@ -1,0 +1,8 @@
+.copilot-azure/
+node_modules/
+.env
+.secrets/
+__pycache__/
+infra/*.json
+results/*
+!results/REPORT.md
